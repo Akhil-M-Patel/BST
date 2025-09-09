@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binary Search Tree Visualization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1f2937;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .main-content {
+                flex-direction: row;
+            }
+        }
+
+        #treeCanvas {
+            border: 2px solid #374151;
+            background-color: #000000;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+            flex-grow: 1;
+        }
+
+        .panel {
+            background-color: #111827;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .info-box {
+            background-color: #374151;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            border-radius: 0.5rem;
+        }
+
+        .control-buttons .control-btn {
+            @apply flex-1 px-4 py-2 rounded-lg font-semibold transition-colors duration-200;
+            @apply shadow-sm hover:shadow-md;
+        }
+
+        .node-circle {
+            transition: all 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 p-4 lg:p-8">
+    <div class="container bg-gray-800 rounded-xl shadow-lg p-6 lg:p-10">
+        <h1 class="text-3xl lg:text-4xl font-extrabold text-gray-200 text-center mb-4">Binary Search Tree Visualizer</h1>
+        <div class="main-content">
+            <div class="flex-grow">
+                <canvas id="treeCanvas" class="w-full h-[600px]"></canvas>
+            </div>
+            <div class="flex-shrink-0 w-full lg:w-96 flex flex-col gap-4">
+                <div class="panel">
+                    <h2 class="text-2xl font-bold mb-4 text-gray-200">Explanation</h2>
+                    <div id="explanation" class="info-box text-gray-200">
+                        <p>Welcome! This is an interactive Binary Search Tree (BST) visualizer. A BST is a tree data structure where each node has a value, and all nodes in the left subtree have a smaller value, while all nodes in the right subtree have a larger value.</p>
+                        <p class="mt-2">Use the controls below to insert, search, and delete nodes. The tree will be redrawn after each operation.</p>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="text-2xl font-bold mb-4 text-gray-200">Controls</h2>
+                    <div class="flex flex-col gap-4">
+                        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                            <input type="number" id="insertInput" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-700 text-white placeholder-gray-400" placeholder="Insert a value">
+                            <button id="insertBtn" class="control-btn bg-blue-500 text-white hover:bg-blue-600">
+                                <i class="fas fa-plus mr-2"></i> Insert
+                            </button>
+                        </div>
+                        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                            <input type="number" id="searchInput" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-700 text-white placeholder-gray-400" placeholder="Search for a value">
+                            <button id="searchBtn" class="control-btn bg-yellow-500 text-white hover:bg-yellow-600">
+                                <i class="fas fa-search mr-2"></i> Search
+                            </button>
+                        </div>
+                        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                            <input type="number" id="deleteInput" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-700 text-white placeholder-gray-400" placeholder="Delete a value">
+                            <button id="deleteBtn" class="control-btn bg-red-500 text-white hover:bg-red-600">
+                                <i class="fas fa-trash-alt mr-2"></i> Delete
+                            </button>
+                        </div>
+                        <button id="resetBtn" class="control-btn bg-gray-500 text-white hover:bg-gray-600">
+                            <i class="fas fa-redo-alt mr-2"></i> Reset Tree
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set up global variables
+        const canvas = document.getElementById('treeCanvas');
+        const ctx = canvas.getContext('2d');
+        const explanationEl = document.getElementById('explanation');
+
+        // Node properties
+        const NODE_RADIUS = 25;
+        const HORIZONTAL_SPACING = 50;
+        const VERTICAL_SPACING = 80;
+
+        // Colors
+        const NODE_COLOR = '#4484CE';
+        const EDGE_COLOR = '#888888';
+        const TEXT_COLOR = '#ffffff';
+        const SEARCH_HIGHLIGHT_COLOR = '#FFC107';
+        const FOUND_HIGHLIGHT_COLOR = '#4CAF50';
+        const DELETE_HIGHLIGHT_COLOR = '#F44336';
+
+        let root = null;
+        let positions = new Map();
+        let highlightedNodes = new Set();
+        let searchPath = [];
+        let searchIndex = 0;
+        let currentAnimation = null;
+
+        // Node class
+        class Node {
+            constructor(value) {
+                this.value = value;
+                this.left = null;
+                this.right = null;
+                this.x = 0;
+                this.y = 0;
+            }
+        }
+
+        // Tree functions
+        function insert(value) {
+            const newNode = new Node(value);
+            if (root === null) {
+                root = newNode;
+                explanationEl.innerHTML = `<p class="text-green-400 font-bold">Node ${value} inserted as the root.</p>`;
+                drawTree();
+                return;
+            }
+            let current = root;
+            while (true) {
+                if (value < current.value) {
+                    if (current.left === null) {
+                        current.left = newNode;
+                        break;
+                    }
+                    current = current.left;
+                } else if (value > current.value) {
+                    if (current.right === null) {
+                        current.right = newNode;
+                        break;
+                    }
+                    current = current.right;
+                } else {
+                    explanationEl.innerHTML = `<p class="text-red-400 font-bold">Value ${value} already exists in the tree. Cannot insert.</p>`;
+                    return;
+                }
+            }
+            explanationEl.innerHTML = `<p class="text-green-400 font-bold">Node ${value} inserted successfully.</p>`;
+            drawTree();
+        }
+
+        function search(value) {
+            highlightedNodes.clear();
+            searchPath = [];
+            let current = root;
+            while (current !== null) {
+                searchPath.push(current);
+                if (value === current.value) {
+                    break;
+                } else if (value < current.value) {
+                    current = current.left;
+                } else {
+                    current = current.right;
+                }
+            }
+            
+            if (current !== null) {
+                explanationEl.innerHTML = `<p>Searching for node ${value}. Found! Highlighting the path.</p>`;
+                animateSearch(value);
+            } else {
+                explanationEl.innerHTML = `<p class="text-red-400 font-bold">Value ${value} not found in the tree.</p>`;
+                drawTree();
+            }
+        }
+
+        function deleteNode(value) {
+            if (root === null) {
+                explanationEl.innerHTML = `<p class="text-red-400 font-bold">Cannot delete from an empty tree.</p>`;
+                return;
+            }
+
+            let parent = null;
+            let current = root;
+            let found = false;
+            searchPath = [];
+            while (current !== null) {
+                searchPath.push(current);
+                if (value === current.value) {
+                    found = true;
+                    break;
+                } else if (value < current.value) {
+                    parent = current;
+                    current = current.left;
+                } else {
+                    parent = current;
+                    current = current.right;
+                }
+            }
+
+            if (!found) {
+                explanationEl.innerHTML = `<p class="text-red-400 font-bold">Value ${value} not found. Cannot delete.</p>`;
+                return;
+            }
+
+            // Animate the path to the node to be deleted
+            animateDelete(current, parent, value);
+        }
+
+        function removeNode(node, parent) {
+            // Case 1: Node to be deleted has no children
+            if (node.left === null && node.right === null) {
+                if (parent === null) {
+                    root = null;
+                } else if (parent.left === node) {
+                    parent.left = null;
+                } else {
+                    parent.right = null;
+                }
+            }
+            // Case 2: Node to be deleted has one child
+            else if (node.left === null) {
+                if (parent === null) {
+                    root = node.right;
+                } else if (parent.left === node) {
+                    parent.left = node.right;
+                } else {
+                    parent.right = node.right;
+                }
+            } else if (node.right === null) {
+                if (parent === null) {
+                    root = node.left;
+                } else if (parent.left === node) {
+                    parent.left = node.left;
+                } else {
+                    parent.right = node.left;
+                }
+            }
+            // Case 3: Node to be deleted has two children
+            else {
+                let successor = node.right;
+                let successorParent = node;
+                while (successor.left !== null) {
+                    successorParent = successor;
+                    successor = successor.left;
+                }
+                node.value = successor.value;
+                removeNode(successor, successorParent);
+                return;
+            }
+
+            explanationEl.innerHTML = `<p class="text-green-400 font-bold">Node ${node.value} deleted successfully.</p>`;
+            drawTree();
+        }
+
+        // Animation and Drawing functions
+        function drawNode(node, color = NODE_COLOR) {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, NODE_RADIUS, 0, 2 * Math.PI);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = '#6b7280';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = TEXT_COLOR;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 18px "Inter", sans-serif';
+            ctx.fillText(node.value, node.x, node.y);
+        }
+
+        function drawEdge(from, to) {
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.strokeStyle = EDGE_COLOR;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function calculatePositions(node, x, y, level) {
+            if (node === null) return;
+            
+            // In-order traversal to determine x position
+            calculatePositions(node.left, x, y + VERTICAL_SPACING, level + 1);
+            
+            // Set x and y for the current node
+            let xOffset = 0;
+            if (node.left) {
+                xOffset = positions.get(node.left).x + HORIZONTAL_SPACING;
+            } else {
+                let parentX = x;
+                if (node.right) parentX = positions.get(node.right).x - HORIZONTAL_SPACING;
+                xOffset = parentX;
+            }
+            node.x = xOffset;
+            node.y = y;
+            positions.set(node, {x: xOffset, y: y});
+            
+            calculatePositions(node.right, x, y + VERTICAL_SPACING, level + 1);
+        }
+
+        function drawTree(node = root) {
+            if (node === null) return;
+
+            // Recalculate positions based on the current tree structure
+            positions.clear();
+            const canvasCenterX = canvas.width / 2;
+            let currentX = canvasCenterX;
+            let currentY = 50;
+            
+            function calculateAndDraw(node, x, y, parentX = 0, parentY = 0) {
+                if (!node) return;
+
+                const nodesInSubtree = countNodes(node.left) + countNodes(node.right) + 1;
+                const xOffset = nodesInSubtree * HORIZONTAL_SPACING / 2;
+                
+                let newX = x;
+                if (parentX !== 0) {
+                    newX = parentX + (node.value < parent.value ? -xOffset : xOffset);
+                } else {
+                    newX = canvas.width / 2;
+                }
+
+                node.x = newX;
+                node.y = y;
+
+                drawEdge(node, node.left);
+                drawEdge(node, node.right);
+                
+                calculateAndDraw(node.left, newX, y + VERTICAL_SPACING, newX, y);
+                calculateAndDraw(node.right, newX, y + VERTICAL_SPACING, newX, y);
+
+                let color = NODE_COLOR;
+                if (highlightedNodes.has(node)) {
+                    color = SEARCH_HIGHLIGHT_COLOR;
+                } else if (searchPath.includes(node)) {
+                    color = FOUND_HIGHLIGHT_COLOR;
+                }
+                drawNode(node, color);
+            }
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const countNodes = (node) => {
+                if (!node) return 0;
+                return 1 + countNodes(node.left) + countNodes(node.right);
+            };
+
+            const layout = (node, x, y, dx) => {
+                if (!node) return;
+
+                node.x = x;
+                node.y = y;
+                
+                if (node.left) {
+                    layout(node.left, x - dx, y + VERTICAL_SPACING, dx / 2);
+                    drawEdge(node, node.left);
+                }
+                if (node.right) {
+                    layout(node.right, x + dx, y + VERTICAL_SPACING, dx / 2);
+                    drawEdge(node, node.right);
+                }
+
+                let color = NODE_COLOR;
+                if (highlightedNodes.has(node.value)) {
+                    color = SEARCH_HIGHLIGHT_COLOR;
+                } else if (searchPath.some(n => n.value === node.value)) {
+                    const pathIndex = searchPath.findIndex(n => n.value === node.value);
+                    if (pathIndex <= searchIndex) {
+                        color = (node.value === searchPath[searchPath.length - 1].value) ? FOUND_HIGHLIGHT_COLOR : SEARCH_HIGHLIGHT_COLOR;
+                    }
+                }
+                
+                drawNode(node, color);
+            };
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            layout(root, canvas.width / 2, 50, canvas.width / 4);
+        }
+
+        function animateSearch(targetValue) {
+            if (currentAnimation) {
+                clearInterval(currentAnimation);
+            }
+            searchIndex = 0;
+            currentAnimation = setInterval(() => {
+                if (searchIndex < searchPath.length) {
+                    const currentNode = searchPath[searchIndex];
+                    highlightedNodes.add(currentNode.value);
+                    drawTree();
+                    searchIndex++;
+                } else {
+                    clearInterval(currentAnimation);
+                    currentAnimation = null;
+                    const foundNode = searchPath[searchPath.length - 1];
+                    if (foundNode.value === targetValue) {
+                        explanationEl.innerHTML = `<p class="text-green-400 font-bold">Search complete! Node ${targetValue} found.</p>`;
+                    } else {
+                         explanationEl.innerHTML = `<p class="text-red-400 font-bold">Search complete. Node ${targetValue} not found.</p>`;
+                    }
+                    highlightedNodes.clear();
+                    searchPath = [];
+                    drawTree();
+                }
+            }, 500);
+        }
+
+        function animateDelete(nodeToDelete, parent, value) {
+            if (currentAnimation) {
+                clearInterval(currentAnimation);
+            }
+            searchIndex = 0;
+            currentAnimation = setInterval(() => {
+                if (searchIndex < searchPath.length) {
+                    const currentNode = searchPath[searchIndex];
+                    highlightedNodes.add(currentNode.value);
+                    drawTree();
+                    searchIndex++;
+                } else {
+                    clearInterval(currentAnimation);
+                    currentAnimation = null;
+                    highlightedNodes.clear();
+                    searchPath = [];
+                    drawTree();
+                    removeNode(nodeToDelete, parent);
+                }
+            }, 500);
+        }
+
+        // Event listeners
+        document.getElementById('insertBtn').addEventListener('click', () => {
+            const value = parseInt(document.getElementById('insertInput').value);
+            if (!isNaN(value)) {
+                insert(value);
+            }
+        });
+
+        document.getElementById('searchBtn').addEventListener('click', () => {
+            const value = parseInt(document.getElementById('searchInput').value);
+            if (!isNaN(value)) {
+                search(value);
+            }
+        });
+
+        document.getElementById('deleteBtn').addEventListener('click', () => {
+            const value = parseInt(document.getElementById('deleteInput').value);
+            if (!isNaN(value)) {
+                deleteNode(value);
+            }
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            root = null;
+            positions.clear();
+            highlightedNodes.clear();
+            searchPath = [];
+            searchIndex = 0;
+            if (currentAnimation) {
+                clearInterval(currentAnimation);
+                currentAnimation = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            explanationEl.innerHTML = `<p>Tree has been reset. Start over by inserting a new value.</p>`;
+        });
+
+        // Initial setup on window load
+        window.onload = () => {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        };
+        
+        // Handle window resizing
+        window.addEventListener('resize', () => {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            drawTree();
+        });
+    </script>
+</body>
+</html>
